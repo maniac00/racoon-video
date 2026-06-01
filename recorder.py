@@ -88,6 +88,10 @@ CFG = {
     "watch_start_hour": 6,                # 포함
     "watch_end_hour": 1,                  # 다음날 01:00 까지 (start>end → 자정 넘김)
 
+    # 보관 정책 (PRD §6 개인정보 / §7 — 30일 후 자동 삭제)
+    "retention_days": 30,
+    "retention_check_hours": 6,           # 정리 작업 주기
+
     # 재연결 백오프 (PRD §5.2)
     "reconnect_backoff": [5, 10, 30, 60],
 
@@ -109,14 +113,14 @@ def _cam(idx, name, enabled=True):
     }
 
 CAMERAS = [
-    _cam(1, "1번 카메라(계산대)"),
-    _cam(2, "2번 카메라(입구)"),
-    _cam(3, "3번 카메라"),
-    _cam(4, "4번 카메라"),
-    _cam(5, "5번 카메라"),
-    _cam(6, "6번 카메라"),
-    _cam(7, "7번 카메라"),
-    _cam(8, "8번 카메라"),
+    _cam(1, "1번 카메라(왼쪽 뒤)"),
+    _cam(2, "2번 카메라(오른쪽 앞)"),
+    _cam(3, "3번 카메라(오른쪽 중간)"),
+    _cam(4, "4번 카메라(키오스크)"),
+    _cam(5, "5번 카메라(오른쪽 뒤)"),
+    _cam(6, "6번 카메라(왼쪽 앞)"),
+    _cam(7, "7번 카메라(거리)"),
+    _cam(8, "8번 카메라(왼쪽 중간)"),
 ]
 
 # ─────────────────────────────────────────────────────────────
@@ -548,6 +552,49 @@ class CameraWorker(threading.Thread):
 
 
 # ─────────────────────────────────────────────────────────────
+# 8b. RetentionJanitor — 보관기간(30일) 초과 이벤트 자동 삭제
+#     PRD §6 개인정보(영상 보관기간 제한) / §7 저장용량 관리
+# ─────────────────────────────────────────────────────────────
+class RetentionJanitor(threading.Thread):
+    def __init__(self, stop_event):
+        super().__init__(name="Retention", daemon=True)
+        self.stop_event = stop_event
+        self.log = logging.getLogger("Retention")
+
+    def _sweep(self):
+        days = CFG["retention_days"]
+        if not days or days <= 0:
+            return
+        base = storage_ready()
+        cutoff = (datetime.now(KST) - timedelta(days=days)).date()
+        removed = 0
+        for entry in sorted(glob.glob(os.path.join(base, "*"))):
+            if not os.path.isdir(entry):
+                continue
+            name = os.path.basename(entry)
+            try:
+                folder_date = datetime.strptime(name, "%Y-%m-%d").date()
+            except ValueError:
+                continue                       # YYYY-MM-DD 형식이 아닌 폴더는 건너뜀
+            if folder_date < cutoff:
+                shutil.rmtree(entry, ignore_errors=True)
+                removed += 1
+                self.log.info("보관기간(%d일) 초과 삭제: %s", days, name)
+        if removed:
+            self.log.info("정리 완료 — %d개 날짜 폴더 삭제", removed)
+
+    def run(self):
+        self.log.info("보관 정리 시작 (%d일 보관, %d시간 주기)",
+                      CFG["retention_days"], CFG["retention_check_hours"])
+        while not self.stop_event.is_set():
+            try:
+                self._sweep()
+            except OSError as e:
+                self.log.warning("정리 중 오류: %s", e)
+            self.stop_event.wait(CFG["retention_check_hours"] * 3600)
+
+
+# ─────────────────────────────────────────────────────────────
 # 9. main
 # ─────────────────────────────────────────────────────────────
 def main():
@@ -568,10 +615,15 @@ def main():
         return
     log.info("활성 카메라 %d대: %s", len(enabled), ", ".join(c["id"] for c in enabled))
 
+    log.info("보관 정책: %d일 후 자동 삭제", CFG["retention_days"])
+
     stop_event = threading.Event()
     workers = [CameraWorker(c, stop_event) for c in enabled]
     for w in workers:
         w.start()
+
+    retention = RetentionJanitor(stop_event)
+    retention.start()
 
     try:
         while not stop_event.is_set():
@@ -582,6 +634,7 @@ def main():
 
     for w in workers:
         w.join(timeout=10)
+    retention.join(timeout=5)
     log.info("모든 워커 종료 완료")
 
 
