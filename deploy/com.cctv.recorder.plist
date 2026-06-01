@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.cctv.recorder</string>
+
+    <!-- run_recorder.sh 가 NAS 마운트 후 recorder.py 실행.
+         저장소를 다른 경로에 두면 아래 경로만 수정. (기본: 문방구 계정 jeonhagyu) -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/jeonhagyu/racoon-video/deploy/run_recorder.sh</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Tailscale/NAS가 늦게 뜨는 환경 대비 — 비정상 종료 시 재시작 간격 -->
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/cctv_stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/cctv_stderr.log</string>
+</dict>
+</plist>
