@@ -10,6 +10,7 @@
 - [docs/CCTV_PRD_v1.1.md](docs/CCTV_PRD_v1.1.md) — 제품 요구사항
 - [docs/CCTV_Setup_Guide_v1.4.md](docs/CCTV_Setup_Guide_v1.4.md) — 설치 가이드 (NAS / Tailscale / 맥북 전원·원격접속)
 - [docs/CCTV_GPU_Setup_Guide_Win11_v1.0.md](docs/CCTV_GPU_Setup_Guide_Win11_v1.0.md) — Phase 4 GPU 서버(GTX 1080Ti / Win11) YOLO 사람 감지 설치 가이드
+- [docs/장기점_카메라_위치.md](docs/장기점_카메라_위치.md) — 장기점 카메라 8대 설치 위치
 
 ## 구성
 
